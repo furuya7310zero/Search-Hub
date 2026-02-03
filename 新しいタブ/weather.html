@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Search Hub - Weather</title>
+    <style>
+        :root { 
+            --bg: #f0f2f5; --text: #202124; --card: rgba(255, 255, 255, 0.9);
+            --accent: #4285f4; --border: rgba(0,0,0,0.1);
+        }
+        [data-theme="dark"] {
+            --bg: #0b0e14; --text: #f1f1f1; --card: rgba(30, 34, 45, 0.9);
+            --border: rgba(255,255,255,0.1);
+        }
+        body { 
+            margin: 0; font-family: 'Segoe UI', sans-serif; 
+            background: var(--bg); color: var(--text); transition: 0.3s;
+            display: flex; justify-content: center; align-items: center; min-height: 100vh;
+        }
+        .container { width: 90%; max-width: 500px; text-align: center; }
+        .weather-card {
+            background: var(--card); padding: 40px; border-radius: 30px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.15); backdrop-filter: blur(20px);
+            border: 1px solid var(--border);
+        }
+        .city-name { font-size: 1.5rem; font-weight: bold; margin-bottom: 10px; opacity: 0.8; }
+        .temp-main { font-size: 5rem; font-weight: 800; margin: 20px 0; }
+        .condition { font-size: 1.8rem; margin-bottom: 30px; }
+        .back-link {
+            margin-top: 30px; display: inline-block; text-decoration: none;
+            color: var(--accent); font-weight: bold; font-size: 1rem;
+        }
+        .details { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 20px; }
+        .detail-item { background: rgba(0,0,0,0.05); padding: 15px; border-radius: 20px; }
+        [data-theme="dark"] .detail-item { background: rgba(255,255,255,0.05); }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="weather-card">
+        <div id="cityName" class="city-name">読み込み中...</div>
+        <div id="wIcon" style="font-size: 5rem;">--</div>
+        <div class="temp-main"><span id="wTemp">--</span>°C</div>
+        <div id="wCondition" class="condition">--</div>
+        
+        <div class="details">
+            <div class="detail-item">
+                <div style="font-size: 0.8rem; opacity: 0.6;">最高気温</div>
+                <div id="wHigh" style="font-weight: bold;">--°C</div>
+            </div>
+            <div class="detail-item">
+                <div style="font-size: 0.8rem; opacity: 0.6;">最低気温</div>
+                <div id="wLow" style="font-weight: bold;">--°C</div>
+            </div>
+        </div>
+
+        <a href="index.html" class="back-link">← 検索に戻る</a>
+    </div>
+</div>
+
+<script>
+    // ダークモード設定の引き継ぎ
+    const settings = JSON.parse(localStorage.getItem('titan_st')) || { dark: false };
+    document.body.setAttribute('data-theme', settings.dark ? 'dark' : 'light');
+
+    async function fetchWeather() {
+        try {
+            // 気象庁データ（東京: 130010）
+            // 地域を変えたい場合はこのIDを変更
+            const cityCode = "130010"; 
+            const response = await fetch(`https://weather.tsukumijima.net/api/forecast/city/${cityCode}`);
+            const data = await response.json();
+
+            const today = data.forecasts[0];
+            
+            // 都市名
+            document.getElementById('cityName').innerText = data.location.city;
+            
+            // 天気アイコン（簡易マッピング）
+            const telop = today.telop;
+            let icon = "🌤";
+            if (telop.includes("晴")) icon = "☀️";
+            if (telop.includes("曇")) icon = "☁️";
+            if (telop.includes("雨")) icon = "🌧";
+            if (telop.includes("雪")) icon = "❄️";
+            
+            document.getElementById('wIcon').innerText = icon;
+            document.getElementById('wCondition').innerText = telop;
+            
+            // 気温（現在の気温は気象庁APIには含まれないため、予報の最高気温を表示、または"--"）
+            const maxTemp = today.temperature.max.celsius || "--";
+            const minTemp = today.temperature.min.celsius || "--";
+            
+            document.getElementById('wTemp').innerText = maxTemp;
+            document.getElementById('wHigh').innerText = maxTemp + "°C";
+            document.getElementById('wLow').innerText = minTemp + "°C";
+
+        } catch (error) {
+            console.error("天気データの取得に失敗しました", error);
+            document.getElementById('cityName').innerText = "取得失敗";
+        }
+    }
+
+    fetchWeather();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Search Hub</title>
+    <head>
+    <meta charset="UTF-8">
+    <title>Search Hub</title>
+    <link rel="icon" href="ilogo2.png" type="image/png">
+    
+    ...
+</head>
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
+    <style>
+        :root { 
+            --bg: #ffffff; --text: #202124; --accent: #4285f4; 
+            --border: rgba(0,0,0,0.1); --card: rgba(255, 255, 255, 0.9); --hover: rgba(66, 133, 244, 0.1);
+            --ai-color: #10a37f; --url-color: #fbbc05;
+        }
+        [data-theme="dark"] {
+            --bg: #000000; --text: #f1f1f1; --accent: #8ab4f8; 
+            --border: rgba(255,255,255,0.15); --card: rgba(30, 30, 30, 0.85); --hover: rgba(138, 180, 248, 0.15);
+            --ai-color: #19c37d; --url-color: #fdd663;
+        }
+
+        body { 
+            margin: 0; font-family: 'Helvetica Neue', Arial, sans-serif; 
+            background: var(--bg); color: var(--text); 
+            background-size: cover; background-position: center; background-attachment: fixed;
+            transition: 0.3s; min-height: 100vh; display: flex; flex-direction: column; align-items: center;
+        }
+
+        .header-left { position: fixed; top: 20px; left: 20px; z-index: 5000; display: flex; align-items: center; gap: 10px; }
+        .btn-menu, .weather-pill { 
+            background: var(--card); border: 1px solid var(--border); border-radius: 15px;
+            cursor: pointer; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(10px);
+            box-shadow: 0 8px 20px rgba(0,0,0,0.15); text-decoration: none; color: inherit; font-weight: bold;
+        }
+        .btn-menu { width: 50px; height: 50px; position: relative; }
+        .weather-pill { height: 50px; padding: 0 18px; gap: 8px; }
+
+        /* ヒント吹き出しのデザイン */
+        .hint-bubble {
+            position: absolute; top: 65px; left: 0; width: 220px;
+            background: var(--accent); color: white; padding: 12px; border-radius: 12px;
+            font-size: 12px; line-height: 1.4; box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            pointer-events: none; opacity: 0; transform: translateY(-10px);
+            transition: 0.5s cubic-bezier(0.18, 0.89, 0.32, 1.28); z-index: 5100;
+        }
+        .hint-bubble::after {
+            content: ''; position: absolute; top: -8px; left: 20px;
+            border-left: 8px solid transparent; border-right: 8px solid transparent;
+            border-bottom: 8px solid var(--accent);
+        }
+        .hint-bubble.show { opacity: 1; transform: translateY(0); }
+
+        .container { width: 100%; max-width: 650px; padding: 12vh 20px 40px; box-sizing: border-box; text-align: center; }
+
+        .main-title { 
+            font-size: 72px; font-weight: 900; margin-bottom: 35px; cursor: pointer;
+            background: linear-gradient(90deg, #4285f4, #ea4335, #4285f4);
+            background-size: 200% auto; -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            animation: gradientMove 5s linear infinite; letter-spacing: -2px; display: inline-block; text-decoration: none;
+        }
+        @keyframes gradientMove { 0% { background-position: 0% center; } 100% { background-position: 200% center; } }
+
+        .search-wrapper { position: relative; width: 100%; margin-bottom: 40px; z-index: 4000; }
+        .mode-group { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); display: flex; gap: 4px; pointer-events: none; z-index: 5; }
+        .mode-label { font-size: 10px; font-weight: 900; padding: 4px 8px; border-radius: 6px; background: var(--border); color: var(--text); opacity: 0.3; transition: 0.3s; }
+        .mode-label.active-search { background: var(--accent); color: white; opacity: 1; }
+        .mode-label.active-url { background: var(--url-color); color: #000; opacity: 1; }
+        .mode-label.active-ai { background: var(--ai-color); color: white; opacity: 1; }
+
+        input#searchInput { 
+            width: 100%; padding: 22px 25px 22px 145px; font-size: 17px; border: 2px solid transparent; border-radius: 30px; outline: none; 
+            background: var(--card); color: var(--text); box-shadow: 0 15px 35px rgba(0,0,0,0.2); 
+            backdrop-filter: blur(15px); box-sizing: border-box; transition: 0.3s;
+        }
+
+        .setting-row { margin-bottom: 20px; text-align: left; }
+        .setting-label { font-size: 12px; font-weight: bold; opacity: 0.6; margin-bottom: 8px; display: block; }
+        .slider-wrap { position: relative; background: var(--hover); border-radius: 12px; display: flex; padding: 4px; border: 1px solid var(--border); overflow: hidden; }
+        .slide-btn { flex: 1; padding: 10px 0; font-size: 12px; font-weight: bold; cursor: pointer; z-index: 2; color: var(--text); text-align: center; transition: 0.3s; }
+        .slide-btn.active { color: #fff; }
+        [data-theme="dark"] .slide-btn.active { color: #000; }
+        .slide-thumb { position: absolute; top: 4px; left: 4px; height: calc(100% - 8px); background: var(--accent); border-radius: 10px; transition: 0.3s cubic-bezier(0.18, 0.89, 0.32, 1.28); z-index: 1; }
+
+        .suggest-list { position: absolute; top: 100%; left: 0; width: 100%; background: var(--card); border-radius: 0 0 20px 20px; overflow: hidden; box-shadow: 0 15px 35px rgba(0,0,0,0.3); display: none; flex-direction: column; text-align: left; backdrop-filter: blur(25px); border: 1px solid var(--border); border-top: none; z-index: 4001; margin-top: -5px; padding-top: 10px; }
+        .suggest-item { padding: 14px 25px; cursor: pointer; border-bottom: 1px solid var(--border); font-size: 15px; display: flex; align-items: center; gap: 10px; }
+        .suggest-item:hover { background: var(--hover); }
+
+        .dashboard-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-bottom: 30px; }
+        .grid-item { background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 15px 5px; cursor: grab; position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+        .grid-item img { width: 32px; height: 32px; border-radius: 8px; }
+        .grid-item span { font-weight: bold; font-size: 12px; }
+        .del-btn { position: absolute; top: -5px; right: -5px; width: 22px; height: 22px; background: #ea4335; color: white; border-radius: 50%; border: none; font-size: 12px; cursor: pointer; opacity: 0; display: flex; align-items: center; justify-content: center; }
+        .grid-item:hover .del-btn { opacity: 1; }
+
+        .news-container { width: 100%; background: var(--card); border-radius: 20px; text-align: left; overflow: hidden; margin-top: 10px; }
+        .news-item { padding: 14px 20px; display: block; text-decoration: none; color: var(--text); border-bottom: 1px solid var(--border); font-size: 14px; }
+        .news-more-btn { display: block; padding: 15px; text-align: center; color: var(--accent); text-decoration: none; font-weight: bold; font-size: 13px; background: var(--hover); }
+
+        .drawer { position: fixed; top: 0; left: -360px; width: 340px; height: 100%; background: var(--card); border-right: 1px solid var(--border); z-index: 6000; transition: 0.4s; padding: 30px; box-sizing: border-box; backdrop-filter: blur(20px); overflow-y: auto; }
+        .drawer.open { left: 0; }
+        .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.4); opacity: 0; pointer-events: none; transition: 0.3s; z-index: 5500; }
+        .overlay.visible { opacity: 1; pointer-events: auto; }
+    </style>
+</head>
+<div id="ad-container-fixed" style="
+        position: fixed; 
+        bottom: 20px; 
+        right: 20px; 
+        width: 300px; 
+        height: 250px; 
+        z-index: 9999; 
+        background: var(--card); 
+        border-radius: 12px; 
+        overflow: hidden; 
+        box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        backdrop-filter: blur(10px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    ">
+        <script src="https://adm.shinobi.jp/s/b84184fcaaadae510afea367fd1da016"></script>
+        </div>
+
+    <script>
+        // Oracle_Self_Healer: 広告コンテナが他のUI（ドロワー等）と干渉しないよう制御
+        Oracle.guard(() => {
+            const adContainer = document.getElementById('ad-container-fixed');
+            const drawer = document.getElementById('drawer');
+            
+            // モバイル端末等で画面が狭い場合、ドロワーが開いたら広告を一時的に背面に送る、または隠す処理
+            const observer = new MutationObserver(() => {
+                if (drawer.classList.contains('open')) {
+                    adContainer.style.opacity = "0.3";
+                    adContainer.style.pointerEvents = "none";
+                } else {
+                    adContainer.style.opacity = "1";
+                    adContainer.style.pointerEvents = "auto";
+                }
+            });
+            observer.observe(drawer, { attributes: true, attributeFilter: ['class'] });
+        });
+    </script>
+<body>
+
+    <div class="header-left">
+        <div class="btn-menu" onclick="Hub.toggleMenu()">
+            ☰
+            <div id="hintBubble" class="hint-bubble">
+                検索エンジンの変更やブックマークの追加はこちらから！
+            </div>
+        </div>
+        <a href="weather.html" class="weather-pill">
+            <span id="wIcon">--</span> <span id="wTemp">--°C</span>
+        </a>
+    </div>
+
+    <div class="overlay" id="overlay" onclick="Hub.toggleMenu()"></div>
+
+    <div class="drawer" id="drawer">
+        <h3>設定</h3>
+        <div class="setting-row">
+            <span class="setting-label">検索エンジン</span>
+            <div class="slider-wrap">
+                <div class="slide-thumb" id="engineThumb" style="width: calc(25% - 4px);"></div>
+                <div class="slide-btn" onclick="Hub.changeEngine('google', 0)">Google</div>
+                <div class="slide-btn" onclick="Hub.changeEngine('bing', 1)">Bing</div>
+                <div class="slide-btn" onclick="Hub.changeEngine('duck', 2)">Duck</div>
+                <div class="slide-btn" onclick="Hub.changeEngine('yahoo', 3)">Yahoo</div>
+            </div>
+        </div>
+        <div class="setting-row">
+            <span class="setting-label">ダークモード</span>
+            <div class="slider-wrap">
+                <div class="slide-thumb" id="darkThumb" style="width: calc(50% - 4px);"></div>
+                <div class="slide-btn" onclick="Hub.setTheme(false, 0)">ライト</div>
+                <div class="slide-btn" onclick="Hub.setTheme(true, 1)">ダーク</div>
+            </div>
+        </div>
+        <div class="setting-row">
+            <span class="setting-label">背景 (Bing画像)</span>
+            <div class="slider-wrap">
+                <div class="slide-thumb" id="bgThumb" style="width: calc(50% - 4px);"></div>
+                <div class="slide-btn" onclick="Hub.setBg(false, 0)">オフ</div>
+                <div class="slide-btn" onclick="Hub.setBg(true, 1)">オン</div>
+            </div>
+        </div>
+        <hr style="opacity: 0.1; margin: 25px 0;">
+        <div>
+            <p class="setting-label">ブックマーク追加</p>
+            <input type="text" id="newBMName" placeholder="名前" style="width:90%; padding:8px; margin-bottom:5px; border-radius:8px; border:1px solid var(--border);">
+            <input type="text" id="newBMUrl" placeholder="URL" style="width:90%; padding:8px; margin-bottom:10px; border-radius:8px; border:1px solid var(--border);">
+            <button onclick="Hub.addBM()" style="width:100%; padding:10px; background:var(--accent); color:white; border:none; border-radius:8px; font-weight:bold; cursor:pointer;">追加</button>
+        </div>
+    </div>
+
+    <div class="container">
+        <a href="weather.html" class="main-title">Search Hub</a>
+        <div class="search-wrapper">
+            <div class="mode-group">
+                <div id="lbl-search" class="mode-label active-search">検索</div>
+                <div id="lbl-url" class="mode-label">URL</div>
+                <div id="lbl-ai" class="mode-label">AI</div>
+            </div>
+            <input type="text" id="searchInput" autocomplete="off" onkeydown="Hub.handleKey(event)" oninput="Hub.updateSearch(this.value)">
+            <div class="suggest-list" id="suggestList"></div>
+        </div>
+        <div id="dashboardGrid" class="dashboard-grid"></div>
+        <div class="news-container">
+            <div id="newsList"></div>
+            <a href="news.html" class="news-more-btn">ニュースをもっと見る →</a>
+        </div>
+    </div>
+
+<script>
+const Hub = {
+    settings: JSON.parse(localStorage.getItem('titan_st')) || { bg: true, dark: false, engine: 'google', engineIdx: 0 },
+    bookmarks: JSON.parse(localStorage.getItem('titan_bm')) || [{name:'YouTube', url:'https://youtube.com'}],
+    engines: { google: "Google", bing: "Bing", duck: "DuckDuckGo", yahoo: "Yahoo!" },
+    engineUrls: { google: "https://www.google.com/search?q=", bing: "https://www.bing.com/search?q=", duck: "https://duckduckgo.com/?q=", yahoo: "https://search.yahoo.co.jp/search?p=" },
+
+    init() {
+        this.applySettings();
+        this.renderGrid();
+        this.fetchWeather();
+        this.fetchNews();
+        this.initSortable();
+        this.updatePlaceholder();
+        this.showHintMaybe();
+        document.addEventListener('click', (e) => { 
+            if (!e.target.closest('.search-wrapper')) document.getElementById('suggestList').style.display = 'none'; 
+        });
+    },
+
+    showHintMaybe() {
+        // 30%の確率で表示
+        if (Math.random() < 0.3) {
+            setTimeout(() => {
+                const bubble = document.getElementById('hintBubble');
+                bubble.classList.add('show');
+                // 6秒後に消す
+                setTimeout(() => bubble.classList.remove('show'), 6000);
+            }, 1500);
+        }
+    },
+
+    applySettings() {
+        document.body.setAttribute('data-theme', this.settings.dark ? 'dark' : 'light');
+        this.updateEngineUI(this.settings.engineIdx || 0);
+        this.updateToggleUI('darkThumb', this.settings.dark ? 1 : 0);
+        this.updateToggleUI('bgThumb', this.settings.bg ? 1 : 0);
+        document.body.style.backgroundImage = this.settings.bg ? "url('https://bing.biturl.top/?resolution=1920&format=image&index=0&mkt=ja-JP')" : "none";
+    },
+
+    toggleMenu() { 
+        document.getElementById('drawer').classList.toggle('open'); 
+        document.getElementById('overlay').classList.toggle('visible');
+        // メニューを開いたらヒントを即座に消す
+        document.getElementById('hintBubble').classList.remove('show');
+    },
+    
+    setTheme(val, idx) { this.settings.dark = val; this.save(); this.applySettings(); },
+    setBg(val, idx) { this.settings.bg = val; this.save(); this.applySettings(); },
+    changeEngine(v, idx) { this.settings.engine = v; this.settings.engineIdx = idx; this.updatePlaceholder(); this.save(); this.applySettings(); },
+
+    updateEngineUI(idx) {
+        const thumb = document.getElementById('engineThumb');
+        const btns = thumb.parentElement.querySelectorAll('.slide-btn');
+        thumb.style.left = `calc(${idx * 25}% + 4px)`;
+        btns.forEach((btn, i) => btn.classList.toggle('active', i === idx));
+    },
+
+    updateToggleUI(id, idx) {
+        const thumb = document.getElementById(id);
+        const btns = thumb.parentElement.querySelectorAll('.slide-btn');
+        thumb.style.left = `calc(${idx * 50}% + 4px)`;
+        btns.forEach((btn, i) => btn.classList.toggle('active', i === idx));
+    },
+
+    updatePlaceholder() {
+            const input = document.getElementById('searchInput');
+            const q = input.value.trim();
+            const lSearch = document.getElementById('lbl-search');
+            const lUrl = document.getElementById('lbl-url');
+            const lAi = document.getElementById('lbl-ai');
+            
+            const isUrl = /^(http|https):\/\/[^\s]+/.test(q) || (q.includes('.') && !q.includes(' ') && q.length > 3);
+            
+            // AI判定の強化（ここを差し替え）
+            const aiPattern = /([?？]$)|(何|だれ|誰|どこ|いつ|なぜ|どうして|教え|理由|とは|やり方|方法|作成|手順|調べ|比較|違い|メリット|デメリット|解説|意味|翻訳|コード|書いて|プログラム|実装)/i;
+            const isAi = aiPattern.test(q) || (q.length > 5 && (q.includes('について') || q.includes('関して')));
+
+            lSearch.className = "mode-label"; lUrl.className = "mode-label"; lAi.className = "mode-label";
+            input.style.borderColor = "transparent";
+            
+            if (isUrl) { 
+                lUrl.classList.add('active-url'); 
+                input.placeholder = "URLに直接アクセス..."; 
+                input.style.borderColor = "var(--url-color)"; 
+            }
+            else if (isAi && q.length > 0) { 
+                lAi.classList.add('active-ai'); 
+                input.placeholder = "ChatGPT (AI) に質問..."; 
+                input.style.borderColor = "var(--ai-color)"; 
+            }
+            else { 
+                lSearch.classList.add('active-search'); 
+                input.placeholder = `${this.engines[this.settings.engine]} で検索...`; 
+            }
+        },
+
+    updateSearch(q) { this.updatePlaceholder(); const list = document.getElementById('suggestList'); if (!q.trim()) { list.style.display = 'none'; return; } const script = document.createElement('script'); script.src = `https://suggestqueries.google.com/complete/search?client=youtube&q=${encodeURIComponent(q)}&callback=Hub.handleSuggest`; document.body.appendChild(script); document.body.removeChild(script); },
+    handleSuggest(data) { const list = document.getElementById('suggestList'); const q = document.getElementById('searchInput').value; if (!data[1] || data[1].length === 0) { list.style.display = 'none'; return; } let html = `<div class="suggest-item" onclick="Hub.execute()">🔍 <b>${q}</b> で検索</div>`; data[1].slice(0, 6).forEach(s => html += `<div class="suggest-item" onclick="Hub.quickSearch('${s[0]}')">💡 ${s[0]}</div>`); list.innerHTML = html; list.style.display = 'flex'; },
+    quickSearch(v) { document.getElementById('searchInput').value = v; this.execute(); },
+    handleKey(e) { if(e.key === 'Enter') this.execute(); },
+    execute() {
+            const q = document.getElementById('searchInput').value.trim();
+            if (!q) return;
+
+            const isUrl = /^(http|https):\/\/[^\s]+/.test(q) || (q.includes('.') && !q.includes(' ') && q.length > 3);
+            
+            // AI判定（updatePlaceholderと同期）
+            const aiPattern = /([?？]$)|(何|だれ|誰|どこ|いつ|なぜ|どうして|教え|理由|とは|やり方|方法|作成|手順|調べ|比較|違い|メリット|デメリット|解説|意味|翻訳|コード|書いて|プログラム|実装)/i;
+            const isAi = aiPattern.test(q) || (q.length > 5 && (q.includes('について') || q.includes('関して')));
+
+            if (isAi) {
+                location.href = "https://chatgpt.com/?q=" + encodeURIComponent(q);
+            } else if (isUrl) {
+                location.href = q.includes('.') ? (q.startsWith('http') ? q : 'https://' + q) : this.engineUrls[this.settings.engine] + encodeURIComponent(q);
+            } else {
+                location.href = this.engineUrls[this.settings.engine] + encodeURIComponent(q);
+            }
+        },
+    renderGrid() { document.getElementById('dashboardGrid').innerHTML = this.bookmarks.map((bm, i) => { const domain = new URL(bm.url).hostname; return `<div class="grid-item" data-index="${i}" onclick="if(event.target.tagName!=='BUTTON') location.href='${bm.url}'"> <button class="del-btn" onclick="Hub.delBM(${i})">×</button> <img src="https://www.google.com/s2/favicons?sz=64&domain=${domain}"><span>${bm.name}</span></div>`; }).join(''); },
+    initSortable() { Sortable.create(document.getElementById('dashboardGrid'), { animation: 150, onEnd: (evt) => { const item = this.bookmarks.splice(evt.oldIndex, 1)[0]; this.bookmarks.splice(evt.newIndex, 0, item); this.save(); }}); },
+    addBM() { const n = document.getElementById('newBMName').value, u = document.getElementById('newBMUrl').value; if(n && u) { this.bookmarks.push({name:n, url:u.startsWith('http')?u:'https://'+u}); this.renderGrid(); this.save(); } },
+    delBM(i) { this.bookmarks.splice(i, 1); this.renderGrid(); this.save(); },
+    async fetchWeather() { try { const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=35.6895&longitude=139.6917&current=temperature_2m,weather_code&timezone=auto`); const d = await r.json(); const icons = { 0: "☀️", 1: "🌤", 3: "☁️", 61: "🌧" }; document.getElementById('wIcon').innerText = icons[d.current.weather_code] || "🌤"; document.getElementById('wTemp').innerText = Math.round(d.current.temperature_2m) + "°C"; } catch (e) {} },
+    async fetchNews() { try { const r = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent('https://news.google.com/rss?hl=ja&gl=JP&ceid=JP:ja')}`); const d = await r.json(); document.getElementById('newsList').innerHTML = d.items.slice(0, 5).map(i => `<a href="${i.link}" class="news-item" target="_blank">${i.title}</a>`).join(''); } catch (e) {} },
+    save() { localStorage.setItem('titan_st', JSON.stringify(this.settings)); localStorage.setItem('titan_bm', JSON.stringify(this.bookmarks)); }
+};
+Hub.init();
+</script>
+</body>
+</html>

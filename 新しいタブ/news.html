@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>News Feed - Search Hub</title>
+    <head>
+    <meta charset="UTF-8">
+    <title>Search Hub</title>
+    <head>
+    <meta charset="UTF-8">
+    <title>Search Hub</title>
+    <link rel="icon" href="nlogo2.png" type="image/png">
+    
+    ...
+</head>
+    <link rel="icon" href="nlogo2.png" type="image/png">
+    
+    ...
+</head>
+    <style>
+        :root { 
+            --bg: #ffffff; --text: #202124; --accent: #4285f4; 
+            --border: #dfe1e5; --card: rgba(255, 255, 255, 0.98); --hover: rgba(66, 133, 244, 0.1);
+        }
+        [data-theme="dark"] {
+            --bg: #1a1a1a; --text: #f1f1f1; --accent: #8ab4f8; 
+            --border: #3c4043; --card: rgba(45, 46, 49, 0.98); --hover: rgba(138, 180, 248, 0.15);
+        }
+        body { margin: 0; font-family: 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); transition: 0.3s; }
+        
+        /* ナビゲーション */
+        .nav-bar { 
+            position: sticky; top: 0; background: var(--bg); z-index: 100; 
+            display: flex; justify-content: space-between; align-items: center; 
+            padding: 15px 20px; border-bottom: 1px solid var(--border); backdrop-filter: blur(10px);
+        }
+        .btn { 
+            background: var(--card); border: 1px solid var(--border); 
+            padding: 8px 16px; border-radius: 20px; cursor: pointer; color: var(--text); font-weight: bold;
+        }
+
+        .list-container { max-width: 800px; margin: 0 auto; padding: 20px; }
+
+        /* ニュースカード */
+        .item { 
+            display: block; padding: 25px; border-bottom: 1px solid var(--border); 
+            text-decoration: none; color: inherit; transition: 0.2s; border-radius: 12px;
+        }
+        .item:hover { background: var(--hover); transform: translateX(5px); }
+        .item small { color: var(--accent); font-weight: bold; font-size: 12px; }
+        .item h3 { margin: 10px 0; font-size: 19px; line-height: 1.4; }
+        .item p { margin: 0; font-size: 14px; opacity: 0.7; line-height: 1.6; }
+
+        #loader { text-align: center; padding: 40px; opacity: 0.5; font-size: 14px; }
+    </style>
+</head>
+<body id="mainBody">
+
+    <div class="nav-bar">
+        <button class="btn" onclick="location.href='index.html'">← 戻る</button>
+        <h2 style="margin:0; font-size: 18px;">主要ニュース</h2>
+        <button class="btn" id="reloadBtn" onclick="fetchNews(true)">↻</button>
+    </div>
+
+    <div class="list-container" id="newsList">
+        </div>
+
+    <div id="loader">新しいニュースを読み込んでいます...</div>
+
+    <script>
+        // 設定同期
+        const settings = JSON.parse(localStorage.getItem('titan_st')) || { dark: false };
+        document.documentElement.setAttribute('data-theme', settings.dark ? 'dark' : 'light');
+
+        let isFetching = false;
+        const shownTitles = new Set();
+        const topics = ['総合', 'テクノロジー', 'ビジネス', '国際', 'エンタメ'];
+
+        async function fetchNews(isRefresh = false) {
+            if (isFetching) return;
+            isFetching = true;
+
+            const list = document.getElementById('newsList');
+            if (isRefresh) {
+                list.innerHTML = '';
+                shownTitles.clear();
+            }
+
+            const topic = topics[Math.floor(Math.random() * topics.length)];
+            // キャッシュ回避のためにタイムスタンプを付与
+            const rssUrl = encodeURIComponent('https://news.google.com/rss?hl=ja&gl=JP&ceid=JP:ja');
+            const apiUrl = `https://api.rss2json.com/v1/api.json?rss_url=${rssUrl}&t=${Date.now()}`;
+
+            try {
+                const res = await fetch(apiUrl);
+                const data = await res.json();
+
+                if (data.status === 'ok') {
+                    let html = "";
+                    // 取得した記事をランダムに並び替えて重複をチェック
+                    data.items.sort(() => Math.random() - 0.5).forEach(i => {
+                        if (!shownTitles.has(i.title)) {
+                            shownTitles.add(i.title);
+                            html += `
+                                <a href="${i.link}" class="item" target="_blank">
+                                    <small>#${topic}</small>
+                                    <h3>${i.title}</h3>
+                                    <p>${i.description.replace(/<[^>]*>?/gm, '').slice(0, 110)}...</p>
+                                </a>
+                            `;
+                        }
+                    });
+                    list.insertAdjacentHTML('beforeend', html);
+                }
+            } catch (e) {
+                console.error("News fetch error:", e);
+            } finally {
+                isFetching = false;
+            }
+        }
+
+        // 無限スクロール検知
+        window.onscroll = () => {
+            if ((window.innerHeight + window.scrollY) >= document.body.offsetHeight - 800) {
+                fetchNews();
+            }
+        };
+
+        // 初回読み込み
+        fetchNews(true);
+    </script>
+</body>
+</html>
